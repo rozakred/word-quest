@@ -1,5 +1,6 @@
 // Modos adicionales de Word Quest: memorama y repaso guiado.
 let hintLevels = saved.hints || {};
+let missedEntries = saved.missedEntries || {};
 let activeMode = "play";
 let memoryDeck = [];
 let memoryOpen = [];
@@ -10,14 +11,14 @@ let memoryBusy = false;
 const originalPersist = persist;
 persist = function () {
   localStorage.setItem(stateKey, JSON.stringify({
-    known: [...known], missed: [...missed], streak, best, total, hints: hintLevels
+    known: [...known], missed: [...missed], streak, best, total, hints: hintLevels, missedEntries
   }));
 };
 
 const originalChoose = choose;
 choose = function (button, option, question) {
-  if (option.w === question.w) delete hintLevels[question.w];
-  else hintLevels[question.w] = 0;
+  if (option.w === question.w) { delete hintLevels[question.w]; delete missedEntries[question.w]; }
+  else { hintLevels[question.w] = 0; missedEntries[question.w] = question; }
   originalChoose(button, option, question);
   renderReview();
 };
@@ -78,7 +79,7 @@ function renderReview() {
   const list = document.getElementById("reviewList");
   const intro = document.getElementById("reviewIntro");
   if (!list) return;
-  const words = [...missed].map(word => byWord.get(word)).filter(Boolean).sort((a, b) => a.rank - b.rank);
+  const words = [...missed].map(word => missedEntries[word] || byWord.get(word)).filter(Boolean).sort((a, b) => a.rank - b.rank);
   intro.textContent = words.length
     ? `${words.length} palabra${words.length === 1 ? "" : "s"} para reforzar. Pide pistas hasta recordar el significado.`
     : "Aquí aparecerán las palabras que falles en los retos.";
@@ -116,6 +117,7 @@ function renderReview() {
     learnedButton.onclick = () => {
       missed.delete(entry.w);
       delete hintLevels[entry.w];
+      delete missedEntries[entry.w];
       known.add(entry.w);
       persist();
       stats();
